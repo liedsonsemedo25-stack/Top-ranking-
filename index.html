@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Top 5 Jogadores</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700&display=swap">
+<style>
+:root{--bg:#E8F0FF;--card:#fff;--ink:#0F1B4D;--mute:#56608F;--gold:#F2B705;--up:#1B8F62;--down:#D93D34;--line:#C9D6F5;--btn:#0F1B4D;--btnt:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#121B3D;--card:#1B2658;--ink:#EEF2FF;--mute:#A4B0E0;--gold:#F6C62E;--up:#4BD39B;--down:#FF7A70;--line:#2E3C7A;--btn:#F6C62E;--btnt:#121B3D}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Nunito,system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1,h2{font-family:"Lilita One",Impact,sans-serif;font-weight:400;margin:0}
+h1{font-size:2rem;line-height:1.1}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+button{font:inherit;font-weight:700;border:0;border-radius:10px;padding:9px 14px;background:var(--btn);color:var(--btnt);cursor:pointer}
+button:disabled{opacity:.5}
+button.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+button.on{background:var(--gold);color:#0F1B4D;border-color:var(--gold)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.nav{border-bottom:2px solid var(--line);margin-bottom:14px}
+.nav button{background:none;color:var(--mute);border-radius:0;padding:10px 12px;border-bottom:4px solid transparent}
+.nav button.on{color:var(--ink);border-bottom-color:var(--gold)}
+.p{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.p:first-of-type{border:3px solid var(--gold);padding:18px 14px}
+.pos{font-family:"Lilita One",Impact,sans-serif;font-size:1.7rem;width:34px;text-align:center}
+.nm{flex:1;font-weight:700}.nm small{display:block;color:var(--mute);font-weight:500}
+.d{font-weight:700;min-width:54px;text-align:right}.up{color:var(--up)}.dn{color:var(--down)}
+.nw{background:var(--gold);color:#0F1B4D;border-radius:8px;padding:2px 8px;font-size:.85rem}
+.note{color:var(--mute);font-size:.9rem}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px}
+input{font:inherit;width:100%;padding:10px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);margin-bottom:8px}
+.c{border-top:1px solid var(--line);padding:8px 0}
+.msg{color:var(--down);font-weight:700;min-height:1.4em}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Top 5 Jogadores</h1><button class="ghost" id="auth"></button></header>
+<div class="nav"><button data-t="rank" class="on">Ranking</button><button data-t="desafios">Desafios</button><button data-t="votos">Melhor do mês</button></div>
+<div id="v"></div>
+<p class="msg" id="msg"></p>
+</main>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,createUserWithEmailAndPassword,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,doc,getDoc,setDoc,deleteDoc,addDoc,collection,getDocs,query,orderBy,limit,where,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const app=initializeApp({
+  apiKey:"AIzaSyBWI04GyKtwHo8nqa_URXJVodBwzwBRTL8",
+  authDomain:"best-ranking.firebaseapp.com",
+  projectId:"best-ranking",
+  storageBucket:"best-ranking.firebasestorage.app",
+  messagingSenderId:"991945668316",
+  appId:"1:991945668316:web:35d2c1369d4e635fdb2619"
+});
+const auth=getAuth(app), db=getFirestore(app);
+const J={cr:"Clash Royale",coc:"Clash of Clans"};
+const MES=new Date().toISOString().slice(0,7);
+const EX={
+"cr-g":[["Nexus_BR",9120,2],["IceWizardX",9055,-1],["KingOfLog",8990,-1],["ZapMaster",8940,"n"],["PekkaLord",8901,1]],
+"cr-l":[["Tuga_Rei",7710,0],["LisboaWiz",7655,1],["PortoGolem",7640,-1],["AlgarveBolt",7590,"n"],["MinhoMk",7552,-1]],
+"coc-g":[["DragonRider",6820,1],["WarBase_77",6790,-1],["ThLegend",6755,0],["GemFarmer",6702,2],["BarbKing",6688,"n"]],
+"coc-l":[["TugaChief",5920,0],["CoimbraCoC",5870,2],["BragaWar",5844,-1],["FaroTH",5801,-1],["ViseuPro",5760,"n"]]};
+const S={tab:"rank",g:"cr",s:"g",user:null,aviso:""};
+const $=s=>document.querySelector(s);
+const E=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const dl=d=>d==="n"?'<span class="nw">Novo</span>':d>0?`<span class="up">▲ ${d}</span>`:d<0?`<span class="dn">▼ ${-d}</span>`:'<span class="note">–</span>';
+const erro=e=>({"auth/email-already-in-use":"Este e-mail já tem conta. Toca em Entrar.","auth/invalid-credential":"E-mail ou senha incorretos.","auth/invalid-email":"E-mail inválido.","auth/weak-password":"A senha precisa de pelo menos 6 caracteres.","permission-denied":"Sem permissão. Verifica se já entraste na conta ou se já votaste este mês."}[e.code]||"Ocorreu um erro. Tenta outra vez.");
+const msg=t=>{$("#msg").textContent=t||""};
+const nome=()=>S.user.email.split("@")[0];
+
+async function lista(){
+  const k=S.g+"-"+S.s;
+  try{const d=await getDoc(doc(db,"rankings",k));
+    if(d.exists()&&d.data().players?.length)return{p:d.data().players.slice(0,5).map(x=>[x.nome,x.trofeus,x.variacao]),real:true};
+  }catch(e){}
+  return{p:EX[k],real:false};
+}
+const pedeLogin=()=>{msg("Entra na tua conta para fazer isto.");return false};
+
+async function render(){
+  const v=$("#v");let h="";
+  $("#auth").textContent=S.user?"Sair ("+nome()+")":"Entrar";
+  if(S.tab==="rank"){
+    const L=await lista();
+    h+='<div class="row">'+Object.keys(J).map(k=>`<button data-g="${k}" class="${S.g===k?"on":"ghost"}">${J[k]}</button>`).join("")+'</div>';
+    h+=`<div class="row"><button data-s="g" class="${S.s==="g"?"on":"ghost"}">Mundial</button><button data-s="l" class="${S.s==="l"?"on":"ghost"}">Portugal</button></div>`;
+    h+=L.p.map((p,i)=>`<div class="p"><div class="pos">${i+1}</div><div class="nm">${E(p[0])}<small>${Number(p[1]).toLocaleString("pt-PT")} troféus</small></div><div class="d">${dl(p[2])}</div></div>`).join("");
+    if(!L.real)h+='<p class="note">Dados de exemplo. Os rankings reais chegam quando ligarmos a Supercell.</p>';
+  }
+  if(S.tab==="desafios"){
+    const ref=collection(db,"torneios","fim-de-semana","inscricoes");
+    let n=0,eu=false;
+    try{const q=await getDocs(ref);n=q.size;eu=!!S.user&&q.docs.some(d=>d.id===S.user.uid);}catch(e){}
+    h+=`<div class="card"><h2>Torneio de fim de semana</h2><p>Clash Royale, eliminatórias. Sábado às 18:00.</p><p class="note">Inscritos: ${n}</p><button id="ins">${eu?"Cancelar inscrição":"Inscrever-me"}</button></div>`;
+  }
+  if(S.tab==="votos"){
+    const L=await lista();let c={},com=[];
+    try{(await getDocs(query(collection(db,"votos"),where("mes","==",MES)))).forEach(d=>{const j=d.data().jogador;c[j]=(c[j]||0)+1});}catch(e){}
+    try{(await getDocs(query(collection(db,"comentarios"),orderBy("criado","desc"),limit(20)))).forEach(d=>com.push(d.data()));}catch(e){}
+    h+=`<p>Vota no melhor jogador do mês (${MES}). Tens um voto por mês.</p>`;
+    h+=L.p.map(p=>`<div class="p"><div class="nm">${E(p[0])}<small>${c[p[0]]||0} votos</small></div><button data-v="${E(p[0])}">Votar</button></div>`).join("");
+    h+='<div class="card"><h2>Comentários</h2>'+(com.length?com.map(x=>`<div class="c"><b>${E(x.nome||"")}</b><br>${E(x.texto||"")}</div>`).join(""):'<p class="note">Ainda não há comentários.</p>')+'<div class="row"><input id="ct" placeholder="Escreve um comentário" maxlength="200"><button id="cb">Comentar</button></div></div>';
+  }
+  v.innerHTML=h;
+}
+
+function formLogin(){
+  $("#v").innerHTML='<div class="card"><h2>Entrar</h2><p class="note">Usa o teu e-mail e uma senha com 6 ou mais caracteres.</p><input id="em" type="email" placeholder="E-mail" autocomplete="email"><input id="pw" type="password" placeholder="Senha" autocomplete="current-password"><div class="row"><button id="entrar">Entrar</button><button class="ghost" id="criar">Criar conta</button><button class="ghost" id="voltar">Voltar</button></div></div>';
+}
+
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  msg("");
+  try{
+    if(b.dataset.t){S.tab=b.dataset.t;document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("on",x===b));}
+    else if(b.dataset.g)S.g=b.dataset.g;
+    else if(b.dataset.s)S.s=b.dataset.s;
+    else if(b.id==="auth"){if(S.user){await signOut(auth);return}formLogin();return}
+    else if(b.id==="voltar"){}
+    else if(b.id==="entrar"){await signInWithEmailAndPassword(auth,$("#em").value.trim(),$("#pw").value);return}
+    else if(b.id==="criar"){await createUserWithEmailAndPassword(auth,$("#em").value.trim(),$("#pw").value);return}
+    else if(b.id==="ins"){
+      if(!S.user)return pedeLogin();
+      const r=doc(db,"torneios","fim-de-semana","inscricoes",S.user.uid);
+      if((await getDoc(r)).exists())await deleteDoc(r);else await setDoc(r,{uid:S.user.uid,nome:nome(),criado:serverTimestamp()});
+    }
+    else if(b.dataset.v){
+      if(!S.user)return pedeLogin();
+      await setDoc(doc(db,"votos",S.user.uid+"_"+MES),{uid:S.user.uid,mes:MES,jogador:b.dataset.v,criado:serverTimestamp()});
+      msg("Voto registado. Obrigado!");
+    }
+    else if(b.id==="cb"){
+      if(!S.user)return pedeLogin();
+      const t=$("#ct").value.trim();if(!t)return;
+      await addDoc(collection(db,"comentarios"),{uid:S.user.uid,nome:nome(),texto:t,criado:serverTimestamp()});
+    }
+  }catch(err){msg(erro(err));if(b.id==="entrar"||b.id==="criar")return}
+  render();
+});
+
+onAuthStateChanged(auth,u=>{S.user=u;render();});
+render();
+</script>
+</body>
+</html>
